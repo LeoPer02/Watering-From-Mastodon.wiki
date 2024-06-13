@@ -1,42 +1,82 @@
-# Raspberry Pi
+# Raspberry Pi Servers
 
-## Structure
+## Components
 
-### Python Server
+### 1. Python Flask Server
 
-To deal/process all the information received/sent to both the Control Agents (arduinos) and mobile app we deployed a Flask Python Server. This server will be listening on all interfaces on port 5000.
+The Flask server handles all incoming and outgoing information between the control agents and the mobile app. It listens on all interfaces on port 5000 and exposes the following APIs:
 
-The server exposes the following APIs:
+#### Public APIs
 
+- **`/register`**: Creates a new user account.
+  - **Method**: POST
+  - **Parameters**:
+    - `username`: Minimum 6 characters
+    - `password`: Minimum 8 characters
 
-`/register` -> Used to create a new account. POST request which includes `username` (min. 6 chars) and `password` (min. 8 chars).
+- **`/login`**: Authenticates a user.
+  - **Method**: POST
+  - **Parameters**:
+    - `username`
+    - `password`
 
-`/login` -> Used to authenticate the user. POST request expecting `username` and `password`
+#### Authenticated APIs
 
-================= REQUIRES AUTHENTICATION =====================================
+All responses are in JSON format.
 
-**All information is returned in json format**
+- **`/add_ca`**: Adds a new control agent.
+  - **Method**: POST
+  - **Parameters**:
+    - `control_agent_ip`
+    - `control_agent_port`
+    - `control_agent_name` (optional)
 
-`/add_ca` -> Used to add a new Control agent to the server. It's a POST request requiring `control_agent_ip`, `control_agent_port` and an optional `control_agent_name`.
+- **`/remove_ca`**: Removes a control agent from the list. Only user-owned control agents can be removed.
+  - **Method**: POST
+  - **Parameters**:
+    - `control_agent_ip`
+    - `control_agent_port`
 
-`/remove_ca` -> Used to remove a Control Agent from our list. POST request expecting `control_agent_ip` and `control_agent_port`. Can only removed own Control Agents
+- **`/control_agents`**: Lists all control agents owned by the user along with the last 20 actions performed.
+  - **Method**: GET
 
-`/control_agents` -> Used to list all currently owned control agents. GET request which will not only list the user owned control agents but also the last 20 actions performed on the control agent (actuator actions triggered both by the user and the control agent itself)
+- **`/pool`**: Lists the most recent sensor data for each owned control agent.
+  - **Method**: GET
 
-`/pool` -> Used to list the most recent pools made for each owned control agent. GET request which retrieves the most recent values (from the sensors) gathered from each of the control agents.
+- **`/action/<int:id>/<string:command>`**: Issues a command to a specific control agent. Only user-owned control agents can be commanded.
+  - **Method**: GET
+  - **Parameters**:
+    - `id`: Control agent ID
+    - `command`: Command to be executed
 
-`/action/<int:id>/<string:command>` -> Used to issue an action from the user. GET request which tell control agent {id} to perform the {command} command. Can only be used with owned control agents.
+- **`/set_thresholds`**: Defines new thresholds for the sensors. Only supplied parameters are updated.
+  - **Method**: POST
+  - **Parameters** (optional):
+    - `light_value_low`
+    - `light_value_high`
+    - `moisture_value_low`
+    - `moisture_value_high`
+    - `temperature_value_low`
+    - `temperature_value_high`
+    - `humidity_value_low`
+    - `humidity_value_high`
 
-`/set_thresholds` -> Used to define new thresholds for the sensors. POST request with flexibility in which parameters are passed. At max, it can receive, 
+- **`/thresholds/<int:id>`**: Retrieves current threshold values for a specific control agent.
+  - **Method**: GET
+  - **Parameters**:
+    - `id`: Control agent ID
 
-`light_value_low`, `light_value_high`, `moisture_value_low`, ... (applied to `light`, `moisture`, `temperature` and `humidity`). Parameters which are not supplied remain the same as the previous one.
+### 2. MQTT Mosquitto Server
 
-`/thresholds/<int:id>` -> Used to retrieve current values for the thresholds. GET request which returns all thresholds values for the supplied control agent, if owned.
-
-### MQTT server
-
-We deployed the MQTT mosquitto server to serve as the publisher/subscriber implementation of the system in order for the raspberry pi to communicate with all control agents. This is a standard implementation of the MQTT server with not many changes.
+The MQTT Mosquitto server is implemented to facilitate the publisher/subscriber model, enabling efficient communication between the Raspberry Pi and all control agents. This is a standard MQTT server setup with minimal customization. The server will be listening on the default port of 1883.
 
 ## Deployment
 
-In order to deploy both server the only step needed is to move into the src folder (where the docker-compose.yml is located) and execute `docker-compose up` or `docker-compose up -d` to run it in the background.
+Deploying the servers is straightforward:
+
+1. Navigate to the `src` folder where the `docker-compose.yml` file is located.
+2. Run the following command to start the servers:
+
+   ```bash
+   docker-compose up
+   ```
